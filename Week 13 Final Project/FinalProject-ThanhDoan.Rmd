@@ -1,0 +1,178 @@
+---
+title: "PUBH 7461 Final Project"
+author: "Thanh Doan"
+output:
+  html_document:
+    df_print: paged
+    code_download: true
+---
+
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(ggplot2)
+library(gt)
+library(readr)
+library(tidyr)
+library(forcats)
+library(geofacet)
+
+colleges <- read_csv("C:\\Users\\Work\\Desktop\\SCHOOL\\PUBH 7461\\Week 13 Final Project\\colleges\\colleges.csv")
+colleges <- as_tibble(colleges)
+View(colleges)
+
+```
+
+
+### Introduction
+
+The dataset that I have chosen to use for this project is the New York Times Covid-19 Data, compiled by the [New York Times] (https://github.com/nytimes/covid-19-data). I used the links provided on the class Canvas page, [DataFest: COVID-19 Virtual Data Challege] (https://www2.stat.duke.edu/datafest-covid19/resources.html). For this project, I focused on the dataset of cases for U.S. colleges.
+
+  - Questions of Interest:
+  
+    * What are the number of cases per state?
+    
+    * The highest numbers of covid cases in colleges are in which states?
+
+    * What is the distribution of cases for the states with the highest totals?
+
+    * How are the cases distributed across the U.S.?
+
+
+### Results
+
+
+(@) **What are the number of cases per state?**
+
+To answer this question, we filtered out the NAs and created a sum of the cases for each state.
+
+```{r state_covid, include=TRUE, message=FALSE, warning=FALSE}
+
+covid_college <- colleges %>%
+  filter(!is.na(cases)) %>%
+  group_by(state) %>%
+  count(cases) %>%
+  summarise(cases_total = sum(cases)) %>%
+  ungroup() %>%
+  as_tibble()
+
+covid_college %>%
+  gt() %>%
+  tab_header(
+    title = "College Cases by State/Territory"
+  ) %>%
+  cols_label(
+    state = "State",
+    cases_total = 'Cases'
+  )
+
+  
+
+```
+The table shows that there is a large variation in the number of cases reported in each state. Covid infections were reported even in U.S. territories, such as the Virgin Islands and Guam.
+
+Taking the data wrangled above, we now display the cases per state in a visualization.  
+
+(@) **The highest numbers of covid cases in colleges are in which states?**
+
+```{r most_cases, include=TRUE, fig.height=6}
+
+ggplot(data = covid_college, aes(x = cases_total, y = state)) +
+  geom_col(fill = 'orange', aes(y=fct_reorder(state, cases_total))) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.1))) +
+  labs(title = "Covid-19 Cases per State", y=NULL, x="Number of Cases")
+
+```
+
+This graph shows the states and territories in order of the number of reported Covid-19 cases. The two states with the highest totals were Texas and Florida, states that tended to be resistant to proposed safety measures. California, despite have a very large population, had rather moderate reported cases.
+
+(@) **What is the distribution of cases for the states with the highest totals?**
+
+First, we will find the top 6 states in terms of Covid-19 cases:
+
+```{r top_cases, include=TRUE}
+top_states <- covid_college %>%
+  group_by(state) %>%
+  arrange(desc(cases_total)) %>%
+  head(n=6) %>%
+  ungroup() %>%
+  as_tibble()
+
+top_states %>%
+  gt() %>%
+  tab_header(
+    title = "States with Highest Cases"
+  ) %>%
+  cols_label(
+    state = "State",
+    cases_total = 'Total Cases'
+)
+
+```
+
+The highest total cases were found in Texas, a state with a large population. Texas reported approximately 10,000 more cases than the next state, Florida. Florida, Ohio, Wisconsin, Indiana and Georgia all reported similar numbers of cases.
+
+```{r histo_top_states, include=TRUE}
+set.seed(20201021)
+
+most_cases_states <- colleges %>%
+  group_by(state) %>%
+  filter(!is.na(cases), state %in% c("Texas", "Florida", "Ohio", "Wisconsin", "Georgia", "Indiana"))
+  
+
+ggplot(most_cases_states, aes(y = state, x=cases)) +
+  geom_boxplot(outlier.shape = NA, colour="grey60", aes(y=fct_reorder(state, cases, median, .desc = TRUE))) +
+  labs(title = "States with Highest College Cases", y=NULL, x= "Cases") +
+  geom_jitter(aes(color = state), show.legend = FALSE, alpha = 0.5) +
+  theme_classic()
+
+```
+
+The graph above shows the distribution of cases for each state. Each dot represents a college. The cases for many of the colleges stayed below 1000 cases, with some individual colleges having exceedingly high numbers, in comparison.
+
+
+(@) How are the cases distributed across the U.S.?
+
+```{r median_cases, include=TRUE, fig.height=8, fig.width=12, message=FALSE, warning=FALSE}
+
+by_state <- colleges %>%
+  group_by(state) %>%
+  filter(!is.na(cases))
+
+ggplot(by_state, aes(x=cases)) +
+  geom_boxplot(fill = 'red2') +
+  facet_geo(~state, scales= "free", grid = us_state_with_DC_PR_grid2) +
+  labs(title = "College Cases of Covid-19", subtitle = "Sorted by State")
+
+```
+
+The graph above shows a histogram of cases for each state, in the appropriate region of the United States. The visualization shows that states in the northeast had less cases of infection. States such as Utah, North Dakota and South Dakota had higher cases.
+
+### Conclusions and Future Work
+
+  * What are the number of cases per state?
+    
+    - The number of cases per state were ordered into a graph above.
+    
+  * The highest numbers of covid cases in colleges are in which states?
+    
+    The states with the highest numbers are:
+    - Texas	25391
+    - Florida	15635
+    - Ohio	15110
+    - Wisconsin	13194
+    - Georgia	12583
+    - Indiana	12460
+    
+
+  * What is the distribution of cases for the states with the highest totals?
+  
+    - The distribution of cases for the 6 top states showed a majority of cases in low numbers, with a few colleges reporting large numbers in each state.
+
+  * How are the cases distributed across the U.S.?
+  
+    - It seems as though the northeast U.S. had fewer cases, while some midwest and mountain-time zone states had greater numbers.
+    
+    
+Additional questions would be whether mask-wearing numbers in any way correlate with the number of reported cases. Also, which states had Democratic or Republican Governors? Would that have factored into the number of cases in colleges, and how does that compare to the total numbers of cases in the state?
+    
